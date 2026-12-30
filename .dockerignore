@@ -1,0 +1,13 @@
+node_modules
+.git
+.gitignore
+.output
+.nitro
+.vinxi
+dist
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
