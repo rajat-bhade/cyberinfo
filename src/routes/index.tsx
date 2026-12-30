@@ -143,11 +143,11 @@ function LandingPage() {
             </div>
 
             <p className="mt-4 text-xs text-black/40">
-              Registering on behalf of a security team?{" "}
-              <Link to="/register" search={{ role: "analyst" }} className="font-medium text-cyan hover:underline">
-                Sign up as a SOC Analyst
+              Need analyst permissions?{" "}
+              <Link to="/register" className="font-medium text-cyan hover:underline">
+                Create an account
               </Link>{" "}
-              for full incident, correlation and user-management access.
+              and ask your SOC admin to grant analyst access in User Management.
             </p>
           </div>
 
@@ -293,15 +293,15 @@ function LandingPage() {
           </div>
           <p className="font-mono-label text-xs text-black/35">© 2026 CyberInfo — Security Operations, refactored.</p>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-black/70">
-              Privacy
+            <a href="#features" className="hover:text-black/70">
+              Features
             </a>
-            <a href="#" className="hover:text-black/70">
-              Security
+            <a href="#sources" className="hover:text-black/70">
+              Sources
             </a>
-            <a href="#" className="hover:text-black/70">
-              Contact
-            </a>
+            <Link to="/login" className="hover:text-black/70">
+              Sign in
+            </Link>
           </div>
         </div>
       </footer>

@@ -17,17 +17,19 @@ export const registerFn = createServerFn({ method: "POST" })
       name: z.string().trim().min(2, "Please enter your full name"),
       email: z.string().email(),
       password: z.string().min(8, "Password must be at least 8 characters"),
-      role: z.enum(["analyst", "user"]).default("user"),
     }),
   )
   .handler(async ({ data }) => {
     const { supabaseAuth, publicAppUrl } = await import("../integrations/supabase/auth-client.server");
+    // Self-service registration always creates a standard user.
+    // Analyst privileges can only be granted by an existing analyst in User Management.
+    const assignedRole = "user" as const;
 
     const { data: signUpData, error } = await supabaseAuth.auth.signUp({
       email: data.email,
       password: data.password,
       options: {
-        data: { name: data.name, role: data.role },
+        data: { name: data.name, role: assignedRole },
         emailRedirectTo: `${publicAppUrl()}/login?confirmed=1`,
       },
     });
@@ -56,7 +58,7 @@ export const registerFn = createServerFn({ method: "POST" })
         name: data.name,
         email: data.email,
         initials: initialsOf(data.name),
-        role: data.role,
+        role: assignedRole,
       };
       await setSessionUser(user);
       return { needsEmailConfirmation: false as const, user };
@@ -116,4 +118,92 @@ export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
   const { clearSessionUser } = await import("./session.server");
   await clearSessionUser();
   return { success: true as const };
+});
+
+export const updateProfileFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      name: z.string().trim().min(2, "Name must be at least 2 characters").max(120),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { requireSessionUser, setSessionUser } = await import("./session.server");
+    const current = await requireSessionUser();
+    const { supabaseAdmin } = await import("../integrations/supabase/client.server");
+
+    const { data: existing, error: fetchError } = await supabaseAdmin.auth.admin.getUserById(current.id);
+    if (fetchError) throw new Error(fetchError.message);
+    const existingMeta = (existing.user.user_metadata ?? {}) as Record<string, unknown>;
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(current.id, {
+      user_metadata: { ...existingMeta, name: data.name },
+    });
+    if (error) throw new Error(error.message);
+
+    const updated = {
+      ...current,
+      name: data.name,
+      initials: initialsOf(data.name),
+    };
+    await setSessionUser(updated);
+    return { user: updated };
+  });
+
+export const updatePasswordFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      currentPassword: z.string().min(1, "Enter your current password"),
+      newPassword: z.string().min(8, "New password must be at least 8 characters").max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { requireSessionUser } = await import("./session.server");
+    const current = await requireSessionUser();
+    const { supabaseAuth } = await import("../integrations/supabase/auth-client.server");
+    const { supabaseAdmin } = await import("../integrations/supabase/client.server");
+
+    const { error: verifyError } = await supabaseAuth.auth.signInWithPassword({
+      email: current.email,
+      password: data.currentPassword,
+    });
+    if (verifyError) throw new Error("Current password is incorrect.");
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(current.id, {
+      password: data.newPassword,
+    });
+    if (error) throw new Error(error.message);
+    return { success: true as const };
+  });
+
+export const getIntegrationStatusFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { requirePermission } = await import("./session.server");
+  await requirePermission("settings.edit");
+  const { cleanEnv } = await import("./env");
+
+  return [
+    {
+      name: "Supabase (Database & Auth)",
+      configured: Boolean(cleanEnv("SUPABASE_URL") && cleanEnv("SUPABASE_PUBLISHABLE_KEY") && cleanEnv("SUPABASE_SERVICE_ROLE_KEY")),
+      detail: cleanEnv("SUPABASE_URL") ? "Project URL configured" : "Missing Supabase environment variables",
+    },
+    {
+      name: "NVD API (CVE Backfill)",
+      configured: Boolean(cleanEnv("NVD_API_KEY")),
+      detail: cleanEnv("NVD_API_KEY") ? "API key configured (higher rate limits)" : "Optional — using unauthenticated rate limit",
+    },
+    {
+      name: "PagerDuty Events API v2",
+      configured: Boolean(cleanEnv("PAGERDUTY_ROUTING_KEY") ?? cleanEnv("PAGERDUTY_INTEGRATION_KEY")),
+      detail: Boolean(cleanEnv("PAGERDUTY_ROUTING_KEY") ?? cleanEnv("PAGERDUTY_INTEGRATION_KEY"))
+        ? "Routing key configured"
+        : "Optional — PAGERDUTY_ROUTING_KEY not set",
+    },
+    {
+      name: "Public Blocklist Feed Token",
+      configured: Boolean(cleanEnv("BLOCKLIST_API_TOKEN")),
+      detail: cleanEnv("BLOCKLIST_API_TOKEN")
+        ? "Protected by BLOCKLIST_API_TOKEN"
+        : "Open feed — set BLOCKLIST_API_TOKEN before public exposure",
+    },
+  ];
 });

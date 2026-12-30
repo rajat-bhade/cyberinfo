@@ -1,21 +1,14 @@
-import { createFileRoute, Link, useRouter, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { Shield, Eye, EyeOff, Lock, Mail, User, MailCheck, ShieldCheck, Cpu, UserCog } from "lucide-react";
+import { Shield, Eye, EyeOff, Lock, Mail, User, MailCheck, ShieldCheck, Cpu } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { z } from "zod";
 import { registerFn } from "../lib/auth";
 import { useAuth } from "@/lib/session";
-import { cn } from "@/lib/utils";
 import { TiltCard } from "@/components/effects/tilt-card";
 import { ParticleNetwork } from "@/components/effects/particle-network";
 
-const registerSearchSchema = z.object({
-  role: z.enum(["analyst", "user"]).optional(),
-});
-
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
-  validateSearch: registerSearchSchema,
   head: () => ({
     meta: [
       { title: "Create account — CyberInfo" },
@@ -27,18 +20,16 @@ export const Route = createFileRoute("/register")({
 function RegisterPage() {
   const router = useRouter();
   const auth = useAuth();
-  const { role: roleFromQuery } = useSearch({ from: "/register" });
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<"analyst" | "user">(roleFromQuery ?? "user");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 
   const register = useMutation({
-    mutationFn: (vars: { name: string; email: string; password: string; role: "analyst" | "user" }) =>
+    mutationFn: (vars: { name: string; email: string; password: string }) =>
       registerFn({ data: vars }),
     onSuccess: async (result, vars) => {
       if (result.needsEmailConfirmation) {
@@ -66,7 +57,7 @@ function RegisterPage() {
       setError("Passwords don't match.");
       return;
     }
-    register.mutate({ name, email, password, role });
+    register.mutate({ name, email, password });
   };
 
   return (
@@ -122,42 +113,9 @@ function RegisterPage() {
               </p>
 
               <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">I'm registering as</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setRole("user")}
-                      className={cn(
-                        "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-all",
-                        role === "user"
-                          ? "border-cyan bg-cyan/10 text-cyan shadow-[0_0_0_1px] shadow-cyan/40"
-                          : "border-input bg-secondary text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <User className="h-4 w-4" />
-                      Standard User
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRole("analyst")}
-                      className={cn(
-                        "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-all",
-                        role === "analyst"
-                          ? "border-cyan bg-cyan/10 text-cyan shadow-[0_0_0_1px] shadow-cyan/40"
-                          : "border-input bg-secondary text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <UserCog className="h-4 w-4" />
-                      SOC Analyst
-                    </button>
-                  </div>
-                  <p className="pt-0.5 text-xs text-muted-foreground">
-                    {role === "analyst"
-                      ? "Full access: manage incidents, correlate threats, manage users."
-                      : "View dashboards and report incidents. An analyst can upgrade you later."}
-                  </p>
-                </div>
+                <p className="rounded-lg border border-border/60 bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                  New accounts start with standard access. An existing SOC analyst can upgrade your role in User Management.
+                </p>
 
                 <div className="space-y-1.5">
                   <label htmlFor="name" className="text-xs font-medium text-muted-foreground">
@@ -251,7 +209,7 @@ function RegisterPage() {
                   disabled={register.isPending}
                   className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-all hover:bg-primary/90 hover:shadow-lg hover:shadow-cyan/20 disabled:opacity-50"
                 >
-                  {register.isPending ? "Creating account..." : role === "analyst" ? "Create analyst account" : "Create free account"}
+                  {register.isPending ? "Creating account..." : "Create free account"}
                 </button>
               </form>
 

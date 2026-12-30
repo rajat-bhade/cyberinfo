@@ -81,13 +81,6 @@ const navItems: NavItem[] = [
     permission: "incidents.view",
   },
   {
-    label: "Threat Feeds",
-    to: "/threat-correlation",
-    icon: Activity,
-    section: "intelligence",
-    permission: "correlation.view",
-  },
-  {
     label: "CVE Database",
     to: "/cve-database",
     icon: Database,
@@ -142,6 +135,7 @@ function AppLayout() {
     refetchInterval: 60_000,
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState("");
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("cyberinfo:sidebar-collapsed") === "1";
@@ -280,14 +274,26 @@ function AppLayout() {
           </div>
 
           <div className="flex items-center gap-3 md:gap-5">
-            <div className="relative hidden md:block">
+            <form
+              className="relative hidden md:block"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = headerSearch.trim();
+                router.navigate({
+                  to: "/incidents",
+                  search: q ? { q } : {},
+                });
+              }}
+            >
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
+                value={headerSearch}
+                onChange={(e) => setHeaderSearch(e.target.value)}
                 placeholder="Search incidents, IOCs..."
                 className="h-9 w-64 rounded-lg border border-input bg-secondary/70 px-9 text-sm text-foreground placeholder:text-muted-foreground transition-shadow focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30 focus:bg-card"
               />
-            </div>
+            </form>
             <button
               onClick={toggleTheme}
               title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}

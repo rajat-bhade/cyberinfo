@@ -23,7 +23,7 @@ import { IncidentDetailPanel } from "@/components/incident-detail-panel";
 import { TiltCard } from "@/components/effects/tilt-card";
 import { useAuth } from "@/lib/session";
 import { toast } from "sonner";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import type { Incident } from "@/lib/types";
 
@@ -77,10 +77,13 @@ function IncidentsPage() {
   const stats = useSuspenseQuery(statsQuery);
   const auth = useAuth();
   const canVerify = auth.can("incidents.verify");
-  const search = useSearch({ from: "/_app/incidents" });
+  const search = useSearch({ from: "/_app/incidents" }) as { id?: string; q?: string };
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>((search as { id?: string }).id || null);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(search.id || null);
+  const [searchTerm, setSearchTerm] = useState(search.q ?? "");
+  useEffect(() => {
+    if (typeof search.q === "string") setSearchTerm(search.q);
+  }, [search.q]);
   const [severityFilter, setSeverityFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
 
