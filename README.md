@@ -1,5 +1,12 @@
 # CyberInfo — Security Operations Platform
 
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-29d4ff?style=flat-square&logo=react&logoColor=041114)
+![TanStack Start](https://img.shields.io/badge/TanStack%20Start-SSR-2df598?style=flat-square)
+![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ECF8E?style=flat-square&logo=supabase&logoColor=041114)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ed?style=flat-square&logo=docker&logoColor=white)
+
 A full-stack security operations dashboard for threat correlation, incident management, CVE/Rapid7 intelligence, and AI-assisted remediation recommendations.
 
 ## What it does
