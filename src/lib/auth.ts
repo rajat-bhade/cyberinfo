@@ -207,3 +207,70 @@ export const getIntegrationStatusFn = createServerFn({ method: "GET" }).handler(
     },
   ];
 });
+
+export const requestPasswordResetFn = createServerFn({ method: "POST" })
+  .validator(z.object({ email: z.string().trim().email("Enter a valid email address") }))
+  .handler(async ({ data }) => {
+    const { supabaseAuth, publicAppUrl } = await import("../integrations/supabase/auth-client.server");
+
+    const { error } = await supabaseAuth.auth.resetPasswordForEmail(data.email, {
+      redirectTo: `${publicAppUrl()}/reset-password`,
+    });
+
+    if (error) {
+      if (error.status === 429 || /rate limit/i.test(error.message)) {
+        throw new Error("Too many reset requests. Please wait a minute and try again.");
+      }
+      // Do not reveal whether the email exists.
+      console.warn("[auth] resetPasswordForEmail failed:", error.message);
+    }
+
+    return { success: true as const };
+  });
+
+export const resetPasswordFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      accessToken: z.string().min(1).optional(),
+      tokenHash: z.string().min(1).optional(),
+      password: z.string().min(8, "Password must be at least 8 characters").max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    if (!data.accessToken && !data.tokenHash) {
+      throw new Error("Missing password reset token. Please request a new reset link.");
+    }
+
+    const { supabaseAuth } = await import("../integrations/supabase/auth-client.server");
+    const { supabaseAdmin } = await import("../integrations/supabase/client.server");
+
+    let userId: string | undefined;
+
+    if (data.tokenHash) {
+      const { data: verified, error } = await supabaseAuth.auth.verifyOtp({
+        token_hash: data.tokenHash,
+        type: "recovery",
+      });
+      if (error || !verified.user) {
+        throw new Error("This reset link is invalid or has expired. Please request a new one.");
+      }
+      userId = verified.user.id;
+    } else if (data.accessToken) {
+      const { data: userData, error } = await supabaseAuth.auth.getUser(data.accessToken);
+      if (error || !userData.user) {
+        throw new Error("This reset link is invalid or has expired. Please request a new one.");
+      }
+      userId = userData.user.id;
+    }
+
+    if (!userId) {
+      throw new Error("Could not verify reset link. Please request a new one.");
+    }
+
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      password: data.password,
+    });
+    if (updateError) throw new Error(updateError.message);
+
+    return { success: true as const };
+  });
